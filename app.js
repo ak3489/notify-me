@@ -1,5 +1,5 @@
 (() => {
-  const { REMINDERS_KEY, SETTINGS_KEY, normalizeReminder, toLocalInputValue, formatDateTime, getHost } = ReminderUtils;
+  const { REMINDERS_KEY, SETTINGS_KEY, normalizeReminder, toLocalInputValue, toLocalTime, nextDailyAt, formatDateTime, getHost } = ReminderUtils;
   const isPopup = new URLSearchParams(location.search).get('view') === 'popup';
 
   const state = {
@@ -124,9 +124,14 @@
         </div>
         <div class="empty-clock" aria-hidden="true">${icon('clock')}</div>
         <p class="next-description">给抢购、签到或重要日程设一个时间，剩下交给到点。</p>
-        <button class="primary-button empty-add" data-open-dialog type="button">
-          ${icon('plus')}创建第一条提醒
-        </button>`;
+        <div class="empty-actions">
+          <button class="primary-button empty-add" data-open-dialog type="button">
+            ${icon('plus')}新建提醒
+          </button>
+          <button class="text-button" data-quick-create="daily-two" type="button">
+            ${icon('clock')}每日两场秒杀
+          </button>
+        </div>`;
       return;
     }
 
@@ -149,6 +154,7 @@
           <div class="countdown-value ${remaining.overdue ? 'is-overdue' : ''}" id="countdown-value" aria-live="off">${remaining.text}</div>
           <div class="next-meta">
             <span>${icon('clock')}${escapeHtml(formatDateTime(next.remindAt))}</span>
+            ${next.repeat === 'daily' ? `<span>${icon('snooze')}每天重复</span>` : ''}
             ${host ? `<span>${icon('link')}${escapeHtml(host)}</span>` : ''}
           </div>
         </div>
@@ -202,6 +208,7 @@
           <div class="reminder-main">
             <div class="reminder-title-row">
               <button class="reminder-title reminder-title-button" type="button" data-action="edit" data-id="${escapeHtml(reminder.id)}" title="编辑提醒">${escapeHtml(reminder.title)}</button>
+              ${reminder.repeat === 'daily' ? '<span class="repeat-badge">每天</span>' : ''}
               <span class="reminder-state">${stateLabel}</span>
             </div>
             <div class="reminder-details">
@@ -272,6 +279,7 @@
       ? toLocalInputValue(reminder.remindAt)
       : toLocalInputValue(Date.now() + 5 * 60_000);
     document.getElementById('reminder-url').value = reminder?.url ?? '';
+    document.getElementById('reminder-repeat').value = reminder?.repeat === 'daily' ? 'daily' : 'none';
     document.getElementById('dialog-title').textContent = reminder ? '编辑提醒' : '新建提醒';
     document.querySelector('.dialog-header .card-index').textContent = reminder ? 'EDIT SIGNAL' : 'NEW SIGNAL';
     elements.dialog.showModal();
@@ -290,6 +298,7 @@
     const title = document.getElementById('reminder-title').value;
     const remindAt = document.getElementById('reminder-time').value;
     const url = document.getElementById('reminder-url').value;
+    const repeat = document.getElementById('reminder-repeat').value;
     const existing = state.reminders.find((item) => item.id === id);
 
     if (new Date(remindAt).getTime() <= Date.now() + 30_000) {
@@ -303,6 +312,7 @@
         title,
         remindAt: new Date(remindAt).toISOString(),
         url,
+        repeat,
         status: 'pending',
         createdAt: existing?.createdAt,
         firedAt: null
@@ -319,6 +329,39 @@
     } catch (error) {
       elements.formError.textContent = error.message;
     }
+  }
+
+  async function createDailySalesReminders() {
+    const reminders = [...state.reminders];
+    const slots = ['10:00:00', '15:00:00'];
+
+    for (const repeatTime of slots) {
+      const remindAt = nextDailyAt(repeatTime);
+      const existingIndex = reminders.findIndex((item) =>
+        item.status === 'pending'
+        && item.title === '服务器秒杀'
+        && (item.repeatTime === repeatTime || (item.repeat !== 'daily' && toLocalTime(item.remindAt) === repeatTime))
+      );
+      const existing = existingIndex >= 0 ? reminders[existingIndex] : null;
+      const reminder = normalizeReminder({
+        ...existing,
+        title: '服务器秒杀',
+        remindAt,
+        repeat: 'daily',
+        status: 'pending',
+        firedAt: null
+      });
+
+      if (existingIndex >= 0) reminders[existingIndex] = reminder;
+      else reminders.push(reminder);
+    }
+
+    await persistReminders(reminders);
+    if (elements.dialog.open) closeDialog();
+    state.filter = 'pending';
+    await loadData();
+    render();
+    showToast('已设置每天 10:00 和 15:00 秒杀提醒');
   }
 
   async function snoozeReminder(id) {
@@ -470,6 +513,12 @@
     });
 
     document.addEventListener('click', async (event) => {
+      const quickCreateButton = event.target.closest('[data-quick-create="daily-two"]');
+      if (quickCreateButton) {
+        createDailySalesReminders();
+        return;
+      }
+
       const dialogButton = event.target.closest('[data-open-dialog]');
       if (dialogButton) {
         openDialog();

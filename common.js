@@ -35,6 +35,8 @@
       title,
       url: normalizeUrl(input.url),
       remindAt: remindAt.toISOString(),
+      repeat: input.repeat === 'daily' ? 'daily' : 'none',
+      repeatTime: input.repeat === 'daily' ? toLocalTime(remindAt) : null,
       status: STATUSES.has(input.status) ? input.status : 'pending',
       createdAt: input.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -46,6 +48,21 @@
     const local = new Date(date);
     const offset = local.getTimezoneOffset() * 60_000;
     return new Date(local.getTime() - offset).toISOString().slice(0, 19);
+  }
+
+  function toLocalTime(date) {
+    const local = new Date(date);
+    return [local.getHours(), local.getMinutes(), local.getSeconds()]
+      .map((value) => String(value).padStart(2, '0'))
+      .join(':');
+  }
+
+  function nextDailyAt(time, now = Date.now()) {
+    const [hours, minutes, seconds] = String(time).split(':').map(Number);
+    const next = new Date(now);
+    next.setHours(hours, minutes, seconds, 0);
+    if (next.getTime() <= now) next.setDate(next.getDate() + 1);
+    return next.toISOString();
   }
 
   function formatDateTime(value) {
@@ -75,6 +92,8 @@
     normalizeUrl,
     normalizeReminder,
     toLocalInputValue,
+    toLocalTime,
+    nextDailyAt,
     formatDateTime,
     getHost
   };

@@ -121,6 +121,10 @@ async function fireReminder(id) {
   }
 
   const firedAt = new Date().toISOString();
+  const repeatTime = reminder.repeat === 'daily'
+    ? reminder.repeatTime || ReminderUtils.toLocalTime(reminder.remindAt)
+    : null;
+  const nextRemindAt = repeatTime ? ReminderUtils.nextDailyAt(repeatTime) : null;
   const buttons = reminder.url
     ? [{ title: '打开网页' }, { title: '稍后 5 分钟' }]
     : [{ title: '标记完成' }, { title: '稍后 5 分钟' }];
@@ -130,8 +134,10 @@ async function fireReminder(id) {
       type: 'basic',
       iconUrl: 'icons/icon128.png',
       title: `到点了 · ${reminder.title}`,
-      message: `计划时间 ${ReminderUtils.formatDateTime(reminder.remindAt)}`,
-      contextMessage: '到点 · Due',
+      message: nextRemindAt
+        ? `每天重复 · 下次 ${ReminderUtils.formatDateTime(nextRemindAt)}`
+        : `计划时间 ${ReminderUtils.formatDateTime(reminder.remindAt)}`,
+      contextMessage: nextRemindAt ? '每天重复' : '到点 · Due',
       priority: 2,
       requireInteraction: true,
       buttons
@@ -141,12 +147,22 @@ async function fireReminder(id) {
     return;
   }
 
+  let updatedReminder;
   await saveReminders(
-    reminders.map((item) =>
-      item.id === id ? { ...item, status: 'fired', firedAt, updatedAt: firedAt } : item
-    )
+    reminders.map((item) => {
+      if (item.id !== id) return item;
+      updatedReminder = nextRemindAt
+        ? { ...item, remindAt: nextRemindAt, firedAt, updatedAt: firedAt }
+        : { ...item, status: 'fired', firedAt, updatedAt: firedAt };
+      return updatedReminder;
+    })
   );
-  await chrome.alarms.clear(alarmName(id));
+
+  if (nextRemindAt) {
+    await scheduleReminder(updatedReminder);
+  } else {
+    await chrome.alarms.clear(alarmName(id));
+  }
 
   if (settings.sound) {
     try {
