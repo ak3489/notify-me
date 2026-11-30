@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#11140f">
+    <title>到点 · Due</title>
+    <link rel="stylesheet" href="app.css">
+    <script src="common.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <svg class="svg-sprite" aria-hidden="true">
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15v5Z"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+      <symbol id="i-snooze" viewBox="0 0 24 24"><path d="M12 8v5l3 2M3 4h5l-5 6h5M18 4h3l-3 5h3"/><circle cx="12" cy="13" r="8"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4M8 16l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0M16 8l1-1a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4ZM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14"/></symbol>
+    </svg>
+
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand" aria-label="到点 Due">
+          <div class="brand-mark">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <path class="brand-ring" d="M31 13a14 14 0 1 0 1 11"/>
+              <path class="brand-hand" d="M20 10v11l8 4"/>
+              <path class="brand-dot" d="M29 5h7v7"/>
+            </svg>
+          </div>
+          <div class="brand-name"><strong>到点</strong><span>DUE.</span></div>
+        </div>
+
+        <div class="header-actions">
+          <span class="local-label"><span class="live-dot"></span>本地运行</span>
+          <button class="text-button dashboard-button" id="dashboard-button" type="button">
+            管理页
+            <svg><use href="#i-expand"/></svg>
+          </button>
+          <button class="icon-button popup-settings-button" id="popup-settings-button" type="button" aria-label="打开提醒设置" title="提醒设置">
+            <svg><use href="#i-settings"/></svg>
+          </button>
+          <button class="primary-button add-button" id="add-button" type="button">
+            <svg><use href="#i-plus"/></svg>
+            <span>新建提醒</span>
+          </button>
+        </div>
+      </header>
+
+      <button class="popup-permission" id="popup-permission-button" type="button" hidden>
+        <svg><use href="#i-bell"/></svg>
+        <span id="popup-permission-copy">开启系统通知</span>
+        <svg><use href="#i-arrow"/></svg>
+      </button>
+
+      <main class="layout">
+        <div class="main-column">
+          <section class="next-card" aria-labelledby="next-title">
+            <div class="card-index">01 / NEXT UP</div>
+            <div id="next-content">
+              <div class="next-heading">
+                <div>
+                  <p class="eyebrow" id="next-title">下一次提醒</p>
+                  <h1 class="next-title">还没有安排</h1>
+                </div>
+                <span class="status-pill" id="next-status">等待添加</span>
+              </div>
+              <div class="empty-clock" aria-hidden="true">
+                <svg><use href="#i-clock"/></svg>
+              </div>
+              <p class="next-description">给抢购、签到或重要日程设一个时间，剩下交给到点。</p>
+              <button class="primary-button empty-add" id="empty-add-button" type="button">
+                <svg><use href="#i-plus"/></svg>
+                创建第一条提醒
+              </button>
+            </div>
+          </section>
+
+          <section class="reminders-section" aria-labelledby="reminders-title">
+            <div class="section-header">
+              <div class="section-title-wrap">
+                <span class="card-index">02 / REMINDERS</span>
+                <h2 id="reminders-title">我的提醒 <span id="reminder-count">0</span></h2>
+              </div>
+              <div class="filters" role="tablist" aria-label="提醒筛选">
+                <button class="filter-button is-active" type="button" role="tab" aria-selected="true" data-filter="pending">待提醒</button>
+                <button class="filter-button" type="button" role="tab" aria-selected="false" data-filter="history">已结束</button>
+                <button class="filter-button" type="button" role="tab" aria-selected="false" data-filter="all">全部</button>
+              </div>
+            </div>
+            <div class="reminder-list" id="reminder-list"></div>
+          </section>
+        </div>
+
+        <aside class="side-column">
+          <section class="settings-card" aria-labelledby="settings-title">
+            <div class="side-card-heading">
+              <span class="card-index">CONTROL</span>
+              <svg><use href="#i-settings"/></svg>
+            </div>
+            <h2 id="settings-title">提醒偏好</h2>
+
+            <div class="permission-block">
+              <div class="setting-row">
+                <div class="setting-icon"><svg><use href="#i-bell"/></svg></div>
+                <div class="setting-copy">
+                  <strong>系统通知</strong>
+                  <span id="permission-copy">检查通知权限中</span>
+                </div>
+                <span class="permission-dot" id="permission-dot"></span>
+              </div>
+              <button class="secondary-button full-width" id="permission-button" type="button">允许系统通知</button>
+              <details class="permission-help">
+                <summary>在哪里开启通知？</summary>
+                <p>也可以打开 <code>chrome://extensions</code> → 找到「到点 · Due」→ 详细信息 → 将「通知」设为允许。</p>
+              </details>
+            </div>
+
+            <div class="setting-row sound-row">
+              <div class="setting-icon"><svg><use href="#i-volume"/></svg></div>
+              <div class="setting-copy">
+                <strong>到期提示音</strong>
+                <span>三声短促提示铃</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="sound-toggle" checked aria-label="到期提示音">
+                <span></span>
+              </label>
+            </div>
+
+            <button class="test-button" id="test-button" type="button">
+              <svg><use href="#i-bell"/></svg>
+              发送测试提醒
+            </button>
+          </section>
+
+          <section class="note-card">
+            <div class="note-number">!</div>
+            <div>
+              <strong>浏览器要保持运行</strong>
+              <p>Chrome 关闭或电脑休眠时无法保证提醒。关键抢购建议再设一个系统闹钟。</p>
+            </div>
+          </section>
+
+          <div class="timezone-note">
+            <span>当前时区</span>
+            <strong id="timezone-label">—</strong>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="footer">
+        <span>到点 · Due</span>
+        <span>数据仅保存在此浏览器</span>
+        <span id="footer-clock">--:--:--</span>
+      </footer>
+    </div>
+
+    <dialog class="reminder-dialog" id="reminder-dialog" aria-labelledby="dialog-title">
+      <form id="reminder-form">
+        <div class="dialog-header">
+          <div>
+            <span class="card-index">NEW SIGNAL</span>
+            <h2 id="dialog-title">新建提醒</h2>
+          </div>
+          <button class="icon-button" id="dialog-close" type="button" aria-label="关闭">
+            <svg><use href="#i-close"/></svg>
+          </button>
+        </div>
+
+        <div class="quick-presets" aria-label="快捷填写">
+          <span>快捷填写</span>
+          <button type="button" data-preset="签到">签到</button>
+          <button type="button" data-preset="抢购服务器">抢购</button>
+          <button type="button" data-preset="服务器开售">开售</button>
+          <button type="button" data-preset="会议">会议</button>
+        </div>
+
+        <input type="hidden" id="reminder-id">
+
+        <label class="field">
+          <span>提醒事项 <em>必填</em></span>
+          <input id="reminder-title" name="title" type="text" maxlength="80" placeholder="例如：服务器开售，准点抢购" autocomplete="off" required>
+        </label>
+
+        <label class="field">
+          <span>提醒时间 <em>必填</em></span>
+          <input id="reminder-time" name="remindAt" type="datetime-local" step="1" required>
+        </label>
+
+        <label class="field">
+          <span>关联网页 <small>可选</small></span>
+          <div class="input-with-icon">
+            <svg><use href="#i-link"/></svg>
+            <input id="reminder-url" name="url" type="text" inputmode="url" placeholder="https://example.com" autocomplete="url">
+          </div>
+        </label>
+
+        <p class="form-error" id="form-error" role="alert"></p>
+
+        <div class="dialog-actions">
+          <button class="secondary-button" id="cancel-button" type="button">取消</button>
+          <button class="primary-button" id="save-button" type="submit">
+            <svg><use href="#i-check"/></svg>
+            <span>保存提醒</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
