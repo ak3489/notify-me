@@ -121,10 +121,16 @@ async function fireReminder(id) {
   }
 
   const firedAt = new Date().toISOString();
-  const repeatTime = reminder.repeat === 'daily'
+  const recurring = reminder.repeat === 'daily' || reminder.repeat === 'weekly';
+  const repeatTime = recurring
     ? reminder.repeatTime || ReminderUtils.toLocalTime(reminder.remindAt)
     : null;
-  const nextRemindAt = repeatTime ? ReminderUtils.nextDailyAt(repeatTime) : null;
+  const repeatLabel = repeatTime
+    ? ReminderUtils.repeatLabel(reminder.repeat, reminder.repeatDays)
+    : '';
+  const nextRemindAt = repeatTime
+    ? ReminderUtils.nextRepeatAt(reminder.repeat, reminder.repeatDays, repeatTime)
+    : null;
   const buttons = reminder.url
     ? [{ title: '打开网页' }, { title: '稍后 5 分钟' }]
     : [{ title: '标记完成' }, { title: '稍后 5 分钟' }];
@@ -135,9 +141,9 @@ async function fireReminder(id) {
       iconUrl: 'icons/icon128.png',
       title: `到点了 · ${reminder.title}`,
       message: nextRemindAt
-        ? `每天重复 · 下次 ${ReminderUtils.formatDateTime(nextRemindAt)}`
+        ? `${repeatLabel} · 下次 ${ReminderUtils.formatDateTime(nextRemindAt)}`
         : `计划时间 ${ReminderUtils.formatDateTime(reminder.remindAt)}`,
-      contextMessage: nextRemindAt ? '每天重复' : '到点 · Due',
+      contextMessage: nextRemindAt ? `${repeatLabel}提醒` : '到点 · Due',
       priority: 2,
       requireInteraction: true,
       buttons

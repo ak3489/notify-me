@@ -1,5 +1,15 @@
 (() => {
-  const { REMINDERS_KEY, SETTINGS_KEY, normalizeReminder, toLocalInputValue, toLocalTime, nextDailyAt, formatDateTime, getHost } = ReminderUtils;
+  const {
+    REMINDERS_KEY,
+    SETTINGS_KEY,
+    normalizeReminder,
+    toLocalInputValue,
+    toLocalTime,
+    nextDailyAt,
+    repeatLabel,
+    formatDateTime,
+    getHost
+  } = ReminderUtils;
   const isPopup = new URLSearchParams(location.search).get('view') === 'popup';
 
   const state = {
@@ -18,6 +28,9 @@
     dialog: document.getElementById('reminder-dialog'),
     form: document.getElementById('reminder-form'),
     formError: document.getElementById('form-error'),
+    repeatSelect: document.getElementById('reminder-repeat'),
+    repeatDaysField: document.getElementById('repeat-days-field'),
+    repeatSummary: document.getElementById('repeat-summary'),
     toast: document.getElementById('toast'),
     permissionButton: document.getElementById('permission-button'),
     permissionCopy: document.getElementById('permission-copy'),
@@ -139,6 +152,7 @@
     const statusText = remaining.overdue ? '已过时' : remaining.imminent ? '马上提醒' : '已安排';
     const statusClass = remaining.overdue ? 'is-overdue' : 'is-live';
     const host = getHost(next.url);
+    const repeatText = repeatLabel(next.repeat, next.repeatDays);
 
     elements.nextContent.innerHTML = `
       <div class="next-heading">
@@ -154,7 +168,7 @@
           <div class="countdown-value ${remaining.overdue ? 'is-overdue' : ''}" id="countdown-value" aria-live="off">${remaining.text}</div>
           <div class="next-meta">
             <span>${icon('clock')}${escapeHtml(formatDateTime(next.remindAt))}</span>
-            ${next.repeat === 'daily' ? `<span>${icon('snooze')}每天重复</span>` : ''}
+            ${repeatText ? `<span>${icon('snooze')}${escapeHtml(repeatText)}</span>` : ''}
             ${host ? `<span>${icon('link')}${escapeHtml(host)}</span>` : ''}
           </div>
         </div>
@@ -202,13 +216,14 @@
       const host = getHost(reminder.url);
       const pending = reminder.status === 'pending';
       const stateLabel = reminderStateLabel(reminder, remaining);
+      const repeatText = repeatLabel(reminder.repeat, reminder.repeatDays);
 
       return `
         <article class="reminder-item ${overdue ? 'is-overdue' : ''} is-${reminder.status}">
           <div class="reminder-main">
             <div class="reminder-title-row">
               <button class="reminder-title reminder-title-button" type="button" data-action="edit" data-id="${escapeHtml(reminder.id)}" title="编辑提醒">${escapeHtml(reminder.title)}</button>
-              ${reminder.repeat === 'daily' ? '<span class="repeat-badge">每天</span>' : ''}
+              ${repeatText ? `<span class="repeat-badge">${escapeHtml(repeatText)}</span>` : ''}
               <span class="reminder-state">${stateLabel}</span>
             </div>
             <div class="reminder-details">
@@ -270,6 +285,31 @@
     await chrome.runtime.sendMessage({ type: 'RESCHEDULE_ALL' }).catch(() => {});
   }
 
+  function selectedRepeatDays() {
+    return [...document.querySelectorAll('[data-repeat-day]')]
+      .filter((button) => button.getAttribute('aria-pressed') === 'true')
+      .map((button) => Number(button.dataset.repeatDay))
+      .sort((a, b) => a - b);
+  }
+
+  function setSelectedRepeatDays(days) {
+    const selected = new Set(days);
+    document.querySelectorAll('[data-repeat-day]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(selected.has(Number(button.dataset.repeatDay))));
+    });
+  }
+
+  function updateRepeatControls() {
+    const weekly = elements.repeatSelect.value === 'weekly';
+    elements.repeatDaysField.hidden = !weekly;
+
+    const days = selectedRepeatDays();
+    elements.repeatSummary.textContent = weekly
+      ? days.length > 0 ? `已选：${repeatLabel('weekly', days)}` : '请至少选择一个星期'
+      : '';
+    elements.repeatSummary.classList.toggle('is-invalid', weekly && days.length === 0);
+  }
+
   function openDialog(reminder) {
     elements.form.reset();
     elements.formError.textContent = '';
@@ -279,7 +319,9 @@
       ? toLocalInputValue(reminder.remindAt)
       : toLocalInputValue(Date.now() + 5 * 60_000);
     document.getElementById('reminder-url').value = reminder?.url ?? '';
-    document.getElementById('reminder-repeat').value = reminder?.repeat === 'daily' ? 'daily' : 'none';
+    elements.repeatSelect.value = ['daily', 'weekly'].includes(reminder?.repeat) ? reminder.repeat : 'none';
+    setSelectedRepeatDays(reminder?.repeat === 'weekly' ? reminder.repeatDays : []);
+    updateRepeatControls();
     document.getElementById('dialog-title').textContent = reminder ? '编辑提醒' : '新建提醒';
     document.querySelector('.dialog-header .card-index').textContent = reminder ? 'EDIT SIGNAL' : 'NEW SIGNAL';
     elements.dialog.showModal();
@@ -298,10 +340,23 @@
     const title = document.getElementById('reminder-title').value;
     const remindAt = document.getElementById('reminder-time').value;
     const url = document.getElementById('reminder-url').value;
-    const repeat = document.getElementById('reminder-repeat').value;
+    const repeat = elements.repeatSelect.value;
+    const repeatDays = selectedRepeatDays();
+    const requestedAt = new Date(remindAt);
     const existing = state.reminders.find((item) => item.id === id);
 
-    if (new Date(remindAt).getTime() <= Date.now() + 30_000) {
+    if (!remindAt || Number.isNaN(requestedAt.getTime())) {
+      elements.formError.textContent = '请选择有效的提醒时间。';
+      return;
+    }
+
+    if (repeat === 'weekly' && repeatDays.length === 0) {
+      elements.formError.textContent = '请至少选择一个每周重复日。';
+      updateRepeatControls();
+      return;
+    }
+
+    if (repeat === 'none' && requestedAt.getTime() <= Date.now() + 30_000) {
       elements.formError.textContent = '提醒时间至少要晚于现在 30 秒。';
       return;
     }
@@ -310,9 +365,10 @@
       const reminder = normalizeReminder({
         id,
         title,
-        remindAt: new Date(remindAt).toISOString(),
+        remindAt: requestedAt.toISOString(),
         url,
         repeat,
+        repeatDays,
         status: 'pending',
         createdAt: existing?.createdAt,
         firedAt: null
@@ -478,6 +534,27 @@
       button.addEventListener('click', () => {
         document.getElementById('reminder-title').value = button.dataset.preset;
         document.getElementById('reminder-title').focus();
+      });
+    });
+
+    elements.repeatSelect.addEventListener('change', () => {
+      elements.formError.textContent = '';
+      updateRepeatControls();
+    });
+
+    document.querySelectorAll('[data-repeat-day]').forEach((button) => {
+      button.addEventListener('click', () => {
+        elements.formError.textContent = '';
+        button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+        updateRepeatControls();
+      });
+    });
+
+    document.querySelectorAll('[data-repeat-preset]').forEach((button) => {
+      button.addEventListener('click', () => {
+        elements.formError.textContent = '';
+        setSelectedRepeatDays(button.dataset.repeatPreset === 'workdays' ? [1, 2, 3, 4, 5] : []);
+        updateRepeatControls();
       });
     });
 

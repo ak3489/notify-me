@@ -202,8 +202,27 @@
           <select id="reminder-repeat" name="repeat">
             <option value="none">不重复</option>
             <option value="daily">每天</option>
+            <option value="weekly">每周</option>
           </select>
         </label>
+
+        <div class="field repeat-days-field" id="repeat-days-field" hidden>
+          <span>每周重复日 <em>至少选一天</em></span>
+          <div class="repeat-day-presets">
+            <button type="button" data-repeat-preset="workdays">工作日</button>
+            <button type="button" data-repeat-preset="clear">清空</button>
+          </div>
+          <div class="repeat-day-grid" role="group" aria-label="选择每周重复日">
+            <button type="button" data-repeat-day="1" aria-pressed="false" aria-label="周一">一</button>
+            <button type="button" data-repeat-day="2" aria-pressed="false" aria-label="周二">二</button>
+            <button type="button" data-repeat-day="3" aria-pressed="false" aria-label="周三">三</button>
+            <button type="button" data-repeat-day="4" aria-pressed="false" aria-label="周四">四</button>
+            <button type="button" data-repeat-day="5" aria-pressed="false" aria-label="周五">五</button>
+            <button type="button" data-repeat-day="6" aria-pressed="false" aria-label="周六">六</button>
+            <button type="button" data-repeat-day="7" aria-pressed="false" aria-label="周日">日</button>
+          </div>
+          <p class="repeat-summary" id="repeat-summary" aria-live="polite"></p>
+        </div>
 
         <label class="field">
           <span>关联网页 <small>可选</small></span>
